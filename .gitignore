@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.csv
+*.log
+.venv/
+venv/
+
+# Java
+*.class
+bin/
+out/
+*.jar
+
+# LaTeX
+*.aux
+*.log
+*.out
+*.toc
+*.pdf
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db

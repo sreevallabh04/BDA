@@ -1,0 +1,542 @@
+% =============================================================================
+% Single PDF: Website + Python program; input/output of each EDA step; Java program.
+% Overleaf: upload this file + vit.png, 1.png–10.png, scrape_imdb_top_movies.py, ImdbEda.java
+% =============================================================================
+
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=1.15in]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{parskip}
+\usepackage{eso-pic}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+
+\setlength{\headheight}{14pt}
+
+% Page border (visible frame around each page)
+\AddToShipoutPictureBG{%
+  \AtPageLowerLeft{%
+    \color{black!35}%
+    \put(0,0){\rule{\paperwidth}{1.2pt}}%
+    \put(0,0){\rule{1.2pt}{\paperheight}}%
+    \put(0,\dimexpr\paperheight-1.2pt\relax){\rule{\paperwidth}{1.2pt}}%
+    \put(\dimexpr\paperwidth-1.2pt\relax,0){\rule{1.2pt}{\paperheight}}%
+  }%
+}
+
+\hypersetup{colorlinks=true, linkcolor=blue!70!black, urlcolor=blue!70!black}
+
+% Section styling
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}[\vspace{0.3em}\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
+
+% Code listing style (UTF-8 for Python file with comments)
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  tabsize=2,
+  frame=single,
+  backgroundcolor=\color{gray!8},
+  columns=fullflexible,
+  keepspaces=true,
+  literate={_}{\_}{1} {\%}{\%}{1},
+  xleftmargin=8pt,
+  xrightmargin=8pt,
+  aboveskip=10pt,
+  belowskip=10pt,
+  inputencoding=utf8,
+  extendedchars=true
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0pt}
+
+\title{Digital Assignment 1}
+\author{Sreevallabh\\22MIS1170}
+\date{\today}
+
+\begin{document}
+\sloppy
+
+% ============ TITLE PAGE ============
+\begin{titlepage}
+  \centering
+  \vspace*{0.8cm}
+  \includegraphics[width=0.32\textwidth]{vit.png}\\[1.2cm]
+  {\LARGE \textbf{SWE2011 BIG DATA ANALYTICS}\par}
+  \vspace{0.5cm}
+  {\Large \textbf{DIGITAL ASSIGNMENT 1}\par}
+  \vspace{1.2cm}
+  {\large Submitted by\par}
+  {\Large \textbf{SREEVALLABH}\par}
+  {\large 22MIS1170\par}
+  \vspace{1.2cm}
+  {\large Web Scraping (Python) \& Data Exploration (Java)\par}
+  \vspace{0.3cm}
+  {\normalsize IMDb Top Rated Movies $\rightarrow$ CSV $\rightarrow$ EDA $\rightarrow$ Report\par}
+  \vfill
+  {\normalsize \today\par}
+  \vspace{0.5cm}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============ FOLDER STRUCTURE ============
+\section{Project Folder Structure}
+The assignment is organised so that the Python scraper, Java EDA program, and report assets sit in one project. The structure is as follows:
+
+\begin{center}
+\begin{minipage}{0.85\textwidth}
+\begin{verbatim}
+BDA/
++-- python/
+|   +-- scrape_imdb_top_movies.py   (scraper script)
+|   +-- imdb_movies.csv             (scraped output, input to Java)
+|   +-- requirements.txt            (requests, beautifulsoup4, lxml)
++-- java/
+|   +-- src/
+|   |   +-- ImdbEda.java            (EDA program)
+|   +-- bin/                        (compiled .class files)
+|   +-- out/                        (intermediate CSVs per step)
+|       +-- 01_loaded.csv
+|       +-- 04_missing_handled.csv
+|       +-- 05_deduplicated.csv
+|       +-- 07_sorted_by_rating.csv
+|       +-- 08_filtered_after_2000.csv
+|       +-- 09_normalized_minmax.csv
++-- report/                         (this report and assets)
+    +-- imdb_report.tex  (or main.tex on Overleaf)
+    +-- vit.png, 1.png ... 10.png
+    +-- scrape_imdb_top_movies.py
+    +-- ImdbEda.java
+\end{verbatim}
+\end{minipage}
+\end{center}
+
+\vspace{0.5em}
+\textbf{Workflow:} Run the Python script from \texttt{python/} to generate \texttt{imdb\_movies.csv}. Run the Java program from \texttt{java/} (or \texttt{java/src/}) so it reads that CSV and writes step-wise outputs to \texttt{java/out/}. Screenshots (1.png--10.png) were taken from the browser, spreadsheet, and console for inclusion in this report.
+
+\newpage
+% =============================================================================
+% PART 1: WEBSITE + PYTHON PROGRAM
+% =============================================================================
+\section{Website and Python Program}
+
+\subsection{Website from Which Data Was Scraped}
+Data was scraped from the following publicly available chart:
+
+\begin{center}
+  \url{https://www.imdb.com/chart/top/}
+\end{center}
+
+IMDb (Internet Movie Database) Top Rated Movies lists the top 250 movies by user ratings. Scraping uses a single HTTP request with a proper User-Agent and a short delay (ethical scraping).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{1.png}
+  \caption{IMDb Top Rated Movies website (source of scraped data).}
+\end{figure}
+
+\noindent\textbf{Description.} The screenshot shows the IMDb Top Rated Movies page in a browser. The list includes rank, title, poster, year, runtime, rating, and vote count. The Python script targets this page to extract Rank, Movie Title, Release Year, IMDb Rating, and Number of Votes into a CSV.
+
+\subsection{Python Program Used for Scraping}
+The Python program uses \texttt{requests} and \texttt{BeautifulSoup}. It fetches the page, parses the HTML to extract the five columns above, and writes the result to \texttt{imdb\_movies.csv}. Full program:
+
+\begin{lstlisting}[language=Python]
+from __future__ import annotations
+
+import csv
+import re
+import time
+from dataclasses import dataclass
+from typing import Iterable
+
+import requests
+from bs4 import BeautifulSoup
+
+
+IMDB_TOP_URL = "https://www.imdb.com/chart/top/"
+OUTPUT_CSV = "imdb_movies.csv"
+
+
+@dataclass(frozen=True)
+class MovieRow:
+    rank: int
+    title: str
+    year: int
+    rating: float
+    votes: int
+
+
+def _clean_int(s: str) -> int:
+    digits = re.sub(r"[^\d]", "", s)
+    return int(digits) if digits else 0
+
+
+def _clean_float(s: str) -> float:
+    m = re.search(r"(\d+(?:\.\d+)?)", s)
+    return float(m.group(1)) if m else 0.0
+
+
+def fetch_html(url: str) -> str:
+    time.sleep(1.0)
+
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/120.0 Safari/537.36 "
+            "(Academic Assignment; contact: student@example.com)"
+        ),
+        "Accept-Language": "en-US,en;q=0.9",
+    }
+
+    resp = requests.get(url, headers=headers, timeout=30)
+    resp.raise_for_status()
+    return resp.text
+
+
+def parse_movies(html: str) -> list[MovieRow]:
+    soup = BeautifulSoup(html, "lxml")
+    rows = _parse_via_list_items(soup)
+    if not rows:
+        rows = _parse_via_title_links(soup)
+    if not rows:
+        rows = _parse_via_regex(html)
+    rows.sort(key=lambda r: r.rank)
+    return rows
+
+
+def _parse_via_list_items(soup: BeautifulSoup) -> list[MovieRow]:
+    items = soup.select("li.ipc-metadata-list-summary-item")
+    rows: list[MovieRow] = []
+
+    for item in items:
+        heading = item.select_one("h3.ipc-title__text")
+        if not heading:
+            continue
+
+        heading_text = heading.get_text(strip=True)
+        rank, title = 0, heading_text
+        m = re.match(r"^\s*(\d+)\.\s*(.+?)\s*$", heading_text)
+        if m:
+            rank = int(m.group(1))
+            title = m.group(2).strip()
+
+        year = 0
+        year_node = item.select_one("span.cli-title-metadata-item")
+        if year_node:
+            year = _clean_int(year_node.get_text(strip=True))
+
+        rating, votes = 0.0, 0
+        rating_parent = item.select_one('[data-testid="ratingGroup--imdb-rating"]')
+        if rating_parent:
+            aria = rating_parent.get("aria-label", "") or ""
+            if aria:
+                rating = _clean_float(aria)
+                votes_match = re.search(r"Votes:\s*([\d,\.]+)", aria)
+                if votes_match:
+                    votes = _clean_int(votes_match.group(1))
+            else:
+                rating = _clean_float(rating_parent.get_text(" ", strip=True))
+                votes_node = item.select_one('[data-testid="ratingGroup--imdb-rating"] + span')
+                if votes_node:
+                    votes = _clean_int(votes_node.get_text(strip=True))
+
+        if votes == 0:
+            any_votes = item.find(string=re.compile(r"Votes", re.IGNORECASE))
+            if any_votes:
+                votes = _clean_int(str(any_votes))
+
+        if rank <= 0 or not title or year <= 0 or rating <= 0:
+            continue
+        rows.append(MovieRow(rank=rank, title=title, year=year, rating=rating, votes=votes))
+
+    return rows
+
+
+def _parse_via_title_links(soup: BeautifulSoup) -> list[MovieRow]:
+    rows: list[MovieRow] = []
+    title_links = soup.select('a.ipc-title-link-wrapper[href*="/title/tt"]')
+    for idx, link in enumerate(title_links):
+        href = link.get("href", "")
+        if "/chart/" in href:
+            continue
+        title = link.get_text(strip=True) or ""
+        if not title or len(title) < 2:
+            continue
+
+        rank = idx + 1
+        parent = link.find_parent("li") or link.find_parent("div", class_=re.compile(r"ipc-metadata"))
+        if not parent:
+            parent = link
+
+        year = 0
+        for span in parent.select("span.cli-title-metadata-item"):
+            t = span.get_text(strip=True)
+            if t.isdigit() and len(t) == 4 and 1900 <= int(t) <= 2030:
+                year = int(t)
+                break
+        if year == 0:
+            year_match = re.search(r"\b(19\d{2}|20\d{2})\b", parent.get_text())
+            if year_match:
+                year = int(year_match.group(1))
+
+        rating, votes = 0.0, 0
+        rating_el = parent.select_one('[data-testid="ratingGroup--imdb-rating"]')
+        if rating_el:
+            rating = _clean_float(rating_el.get_text(" ", strip=True))
+            aria = rating_el.get("aria-label", "") or ""
+            if "Votes:" in aria:
+                votes_match = re.search(r"Votes:\s*([\d,\.]+)", aria)
+                if votes_match:
+                    votes = _clean_int(votes_match.group(1))
+        if rating == 0:
+            r_match = re.search(r"(\d\.\d)\s*\(([\d,\.]+[KMB]?)\)", parent.get_text(" "))
+            if r_match:
+                rating = float(r_match.group(1))
+                votes = _parse_votes_str(r_match.group(2))
+
+        if year <= 0 or rating <= 0:
+            continue
+        rows.append(MovieRow(rank=rank, title=title, year=year, rating=rating, votes=votes))
+
+    return rows
+
+
+def _parse_votes_str(s: str) -> int:
+    s = s.strip().upper().replace(",", "")
+    if s.endswith("M"):
+        return int(float(s[:-1]) * 1_000_000)
+    if s.endswith("K"):
+        return int(float(s[:-1]) * 1_000)
+    return _clean_int(s)
+
+
+def _parse_via_regex(html: str) -> list[MovieRow]:
+    rows: list[MovieRow] = []
+    rank_block = re.compile(
+        r"#(\d+)\s*.*?\]\s*\[?\s*#+\s*([^\n\[]+?)\s*\]?\s*.*?(\d{4})\d*h.*?(\d\.\d)\s*\(([\d,\.]+[KMB]?)\)",
+        re.DOTALL | re.IGNORECASE,
+    )
+    for m in rank_block.finditer(html):
+        rank = int(m.group(1))
+        title = m.group(2).strip()
+        year = int(m.group(3))
+        rating = float(m.group(4))
+        votes = _parse_votes_str(m.group(5))
+        if title and 1900 <= year <= 2030 and 0 < rating <= 10:
+            rows.append(MovieRow(rank=rank, title=title, year=year, rating=rating, votes=votes))
+
+    if len(rows) < 100:
+        simple = re.compile(r"(\d\.\d)\s*\(([\d,\.]+[KMB]?)\)")
+        seen = set()
+        for m in simple.finditer(html):
+            if len(rows) >= 250:
+                break
+            rating = float(m.group(1))
+            votes = _parse_votes_str(m.group(2))
+            start = max(0, m.start() - 1200)
+            chunk = html[start : m.end() + 100]
+            title_match = re.search(r"#+\s*([^\n\[\]<]+?)(?:\s*\]|\s*\(|\d{4})", chunk)
+            if not title_match:
+                title_match = re.search(r"\]\s*\[?\s*([^\n\[\]]{3,80}?)\s*\]?\s*\(https://", chunk)
+            title = (title_match.group(1).strip() if title_match else "").strip()
+            year_match = re.search(r"(19\d{2}|20\d{2})", chunk)
+            year = int(year_match.group(1)) if year_match else 0
+            key = (title, year, rating)
+            if key in seen:
+                continue
+            if title and year and 0 < rating <= 10 and len(title) >= 2:
+                seen.add(key)
+                rank = len(rows) + 1
+                rows.append(MovieRow(rank=rank, title=title, year=year, rating=rating, votes=votes))
+
+    return rows
+
+
+def write_csv(path: str, rows: Iterable[MovieRow]) -> None:
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["Rank", "Movie Title", "Release Year", "IMDb Rating", "Number of Votes"])
+        for r in rows:
+            w.writerow([r.rank, r.title, r.year, f"{r.rating:.1f}", r.votes])
+
+
+def main() -> None:
+    print("Fetching IMDb Top Rated Movies page...")
+    html = fetch_html(IMDB_TOP_URL)
+
+    print("Parsing movies...")
+    rows = parse_movies(html)
+    if not rows:
+        raise RuntimeError(
+            "No rows parsed. IMDb page structure may have changed or a bot protection page was returned."
+        )
+
+    write_csv(OUTPUT_CSV, rows)
+    print(f"Saved {len(rows)} rows to {OUTPUT_CSV}")
+    print("Done.")
+
+
+if __name__ == "__main__":
+    main()
+\end{lstlisting}
+
+\subsection{Raw Dataset (Output of Python)}
+The scraped dataset is saved as \texttt{imdb\_movies.csv}. Below is the dataset as it appears before any exploration step (i.e., the input to the Java EDA phase).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{2.png}
+  \caption{Raw dataset (input to data exploration phase).}
+\end{figure}
+
+\noindent\textbf{Description.} The raw CSV is shown here in a spreadsheet. Columns are Rank, Movie Title, Release Year, IMDb Rating, and Number of Votes. This is the exact output of the Python scraper and the input to the first step of the Java EDA program.
+
+\newpage
+% =============================================================================
+% PART 2: INPUT/OUTPUT OF EACH EXPLORATION STEP
+% =============================================================================
+\section{Data Exploration: Input and Output of Each Step}
+
+For each step, the \textbf{input} (dataset before processing), \textbf{output} (dataset after processing), and a short \textbf{explanation} are given. The Java program prints both input and output previews; the figures below are screenshots of that console output, followed by a short description.
+
+\subsection{Step 1: Load CSV}
+\textbf{Explanation.} The CSV file is read and each row is parsed into structured objects (Rank, Title, Year, Rating, Votes). No change to the data; this step only loads it.\\
+\textbf{Input:} Raw file \texttt{imdb\_movies.csv}. \textbf{Output:} Same data in memory and written to \texttt{out/01\_loaded.csv}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{9.png}
+  \caption{Step 1--2: Load CSV (input/output preview) and dataset overview.}
+\end{figure}
+
+\noindent\textbf{Description.} The console shows the program reading the CSV and printing an input and output preview (identical at this step). It also shows Step 2 (dataset overview): number of columns (5) and rows (25). This confirms the file was loaded correctly before any cleaning or transformation.
+
+\subsection{Step 2: Dataset Overview}
+\textbf{Explanation.} Row and column counts are reported to understand dataset size. No rows are removed.\\
+\textbf{Input:} Loaded dataset. \textbf{Output:} Overview (e.g., 5 columns, 25 rows). Shown in the same console output as Step 1 (figure above).
+
+\subsection{Step 3: Data Type Identification}
+\textbf{Explanation.} Each column is assigned a type: Rank (Integer), Movie Title (String), Release Year (Integer), IMDb Rating (Double), Number of Votes (Integer).\\
+\textbf{Input/Output:} No change to the dataset; only the schema is documented.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{3.png}
+  \caption{Step 3--4: Data type identification and missing value report (input/output).}
+\end{figure}
+
+\noindent\textbf{Description.} The screenshot shows the printed data types for all five columns and the start of the missing-value report. The program then prints input and output previews for Step 4: before and after handling missing values (rows with missing critical fields removed; missing votes set to 0).
+
+\subsection{Step 4: Missing Value Detection and Handling}
+\textbf{Explanation.} Rows with missing critical fields (rank, title, year, rating) are removed. Missing ``Number of Votes'' is filled with 0.\\
+\textbf{Input:} Dataset after load. \textbf{Output:} Dataset with missing values handled; saved to \texttt{out/04\_missing\_handled.csv}. Input and output previews appear in the figure above.
+
+\subsection{Step 5: Duplicate Record Detection and Removal}
+\textbf{Explanation.} Duplicates are identified by the natural key (Movie Title + Release Year). Only the first occurrence is kept.\\
+\textbf{Input:} Dataset after missing-value handling. \textbf{Output:} Dataset with duplicates removed; saved to \texttt{out/05\_deduplicated.csv}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{4.png}
+  \caption{Step 5: Duplicate removal (input preview and output preview).}
+\end{figure}
+
+\noindent\textbf{Description.} The console shows the duplicate step: an input preview (full list) and an output preview (after removing duplicates by title and year). The ``Duplicate report'' line states how many rows were removed. In this run, no duplicates were found, so input and output row counts match.
+
+\subsection{Step 6: Descriptive Statistics}
+\textbf{Explanation.} For each numeric column (Rank, Release Year, IMDb Rating, Number of Votes), minimum, maximum, and mean are computed.\\
+\textbf{Input:} Deduplicated dataset. \textbf{Output:} Console output with min/max/mean; dataset unchanged.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{5.png}
+  \caption{Step 6--7: Descriptive statistics and sorting (input/output).}
+\end{figure}
+
+\noindent\textbf{Description.} The screenshot shows the descriptive statistics (min, max, mean for Rank, Release Year, IMDb Rating, Number of Votes) and the start of Step 7 (Sorting). The input preview is the dataset before sorting; the output preview is the same data sorted by IMDb rating in descending order.
+
+\subsection{Step 7: Sorting}
+\textbf{Explanation.} Rows are sorted by IMDb Rating in descending order. Ties are broken by Rank (ascending).\\
+\textbf{Input:} Dataset before sorting. \textbf{Output:} Sorted dataset; saved to \texttt{out/07\_sorted\_by\_rating.csv}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{6.png}
+  \caption{Step 7: Sorted dataset by rating (output).}
+\end{figure}
+
+\noindent\textbf{Description.} The console shows the result of sorting: the output preview lists rows in descending order of IMDb rating (e.g., 9.3, 9.2, 9.1, 9.0, 8.9, 8.8, \ldots). The dataset is saved to \texttt{07\_sorted\_by\_rating.csv} for the next step.
+
+\subsection{Step 8: Filtering}
+\textbf{Explanation.} Only movies with Release Year $>$ 2000 are kept.\\
+\textbf{Input:} Sorted dataset. \textbf{Output:} Filtered dataset; saved to \texttt{out/08\_filtered\_after\_2000.csv}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{7.png}
+  \caption{Step 8: Filtered dataset (movies after year 2000) -- input and output.}
+\end{figure}
+
+\noindent\textbf{Description.} The screenshot shows the filtering step. The input preview is the full sorted list; the output preview contains only movies with release year greater than 2000 (e.g., The Dark Knight 2008, Lord of the Rings 2003, 2001, 2002, Inception 2010, Interstellar 2014). The ``Filter result'' line reports how many rows were kept.
+
+\subsection{Step 9: Normalization (Min-Max Scaling)}
+\textbf{Explanation.} Min-Max normalization is applied to IMDb Rating and Number of Votes: $x' = (x - \text{min}) / (\text{max} - \text{min})$. Two new columns are added: Rating (MinMax) and Votes (MinMax).\\
+\textbf{Input:} Filtered dataset. \textbf{Output:} Dataset with normalized columns; saved to \texttt{out/09\_normalized\_minmax.csv}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{8.png}
+  \caption{Step 9: Normalized dataset (input and output with new columns).}
+\end{figure}
+
+\noindent\textbf{Description.} The console shows the normalization step. The input preview is the filtered dataset; the output preview adds the two new columns (Rating (MinMax) and Votes (MinMax)) with values in $[0,1]$. For example, the highest rating (9.1) maps to 1 and the lowest (8.7) to 0. The normalization ranges are printed above the preview.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{10.png}
+  \caption{EDA completion; all intermediate outputs saved to \texttt{java/out/}.}
+\end{figure}
+
+\noindent\textbf{Description.} The final screenshot shows the completion message: all EDA steps have run and intermediate CSVs have been written to \texttt{java/out/}. This confirms the full pipeline from load through normalization finished successfully.
+
+\newpage
+% =============================================================================
+% PART 3: JAVA PROGRAM
+% =============================================================================
+\section{Java Program Used for Data Exploration}
+The following is the complete Java program that performs all data exploration steps (load CSV, overview, data types, missing values, duplicates, descriptive statistics, sorting, filtering, normalization). It uses no external libraries and writes intermediate CSVs to \texttt{out/}.
+
+\IfFileExists{ImdbEda.java}{%
+  \lstinputlisting[language=Java]{ImdbEda.java}%
+}{%
+  \noindent\textbf{Note:} Place \texttt{ImdbEda.java} in the same folder as this document (e.g. the Overleaf project root) and recompile to include the full Java listing here.
+}
+
+\newpage
+% =============================================================================
+% CONCLUSION
+% =============================================================================
+\section{Conclusion}
+This report is a single PDF that meets the assignment requirements:
+\begin{itemize}
+  \item \textbf{Website} from which data was scraped (IMDb Top Rated Movies) and a screenshot (Figure 1).
+  \item \textbf{Python program} for scraping (full listing in Section 2).
+  \item \textbf{Input and output} of each exploration step, with screenshots (Figures 2--10) and explanations (Steps 1--9).
+  \item \textbf{Java program} for data exploration (full listing in Section 4).
+\end{itemize}
+
+\end{document}
